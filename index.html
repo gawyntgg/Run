@@ -1,1 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEON SURVIVOR</title>
+    <style>
+        body {
+            margin: 0;
+            background: #111;
+            overflow: hidden;
+            touch-action: none; /* Prevents scrolling while playing */
+            font-family: sans-serif;
+        }
+        #ui {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            text-align: center;
+            color: #0ff;
+            pointer-events: none;
+            text-shadow: 0 0 10px #0ff;
+        }
+        canvas { display: block; background: #000; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div id="score">SURVIVE: 0s</div>
+    </div>
+    <canvas id="game"></canvas>
 
+<script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+
+    let width, height, player, enemies, startTime, gameActive;
+
+    function init() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+        gameActive = true;
+        startTime = Date.now();
+        enemies = [];
+        player = {
+            x: width / 2,
+            y: height / 2,
+            size: 25,
+            color: '#0ff'
+        };
+    }
+
+    // Input Handling (Both Mouse and Touch)
+    function handleInput(e) {
+        if (!gameActive) return;
+        const t = e.touches ? e.touches[0] : e;
+        player.x = t.clientX;
+        player.y = t.clientY;
+    }
+
+    window.addEventListener('mousemove', handleInput);
+    window.addEventListener('touchmove', handleInput, {passive: false});
+    window.addEventListener('resize', init);
+
+    function spawnEnemy() {
+        if (!gameActive) return;
+        const side = Math.floor(Math.random() * 4);
+        let x, y;
+        
+        if (side === 0) { x = Math.random() * width; y = -30; } // Top
+        else if (side === 1) { x = width + 30; y = Math.random() * height; } // Right
+        else if (side === 2) { x = Math.random() * width; y = height + 30; } // Bottom
+        else { x = -30; y = Math.random() * height; } // Left
+
+        enemies.push({
+            x: x,
+            y: y,
+            size: 15 + Math.random() * 20,
+            vx: (player.x - x) / (70 + Math.random() * 50), // Move toward player
+            vy: (player.y - y) / (70 + Math.random() * 50)
+        });
+    }
+
+    setInterval(spawnEnemy, 200);
+
+    function draw() {
+        if (!gameActive) return;
+
+        // Trail effect
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+        ctx.fillRect(0, 0, width, height);
+
+        // Draw Player
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = '#0ff';
+        ctx.fillStyle = '#0ff';
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.size / 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Update & Draw Enemies
+        ctx.shadowColor = '#f0f';
+        ctx.fillStyle = '#f0f';
+        enemies.forEach((en, i) => {
+            en.x += en.vx;
+            en.y += en.vy;
+            ctx.fillRect(en.x, en.y, en.size, en.size);
+
+            // Collision check
+            const dist = Math.hypot(player.x - (en.x + en.size/2), player.y - (en.y + en.size/2));
+            if (dist < player.size/2 + en.size/2) {
+                gameActive = false;
+                alert("GAME OVER! You lasted " + scoreEl.innerText.split(': ')[1]);
+                init();
+            }
+        });
+
+        // Clean up enemies off screen
+        if (enemies.length > 50) enemies.shift();
+
+        scoreEl.innerText = "SURVIVE: " + Math.floor((Date.now() - startTime)/1000) + "s";
+        requestAnimationFrame(draw);
+    }
+
+    init();
+    draw();
+</script>
+</body>
+</html>
